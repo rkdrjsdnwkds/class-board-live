@@ -289,6 +289,11 @@ body.calm #toast{bottom:16px!important}
 @media screen and (max-width:900px){.calm #bal{top:auto!important;bottom:0!important;height:64px;border-width:2px 0 0!important}}
 .ot td,.ot th{padding:4px!important;font-size:17px}.ot .del{font-weight:800}
 .ot{table-layout:fixed}.ot td:nth-child(3){width:auto!important}
+.as{grid-template-columns:repeat(2,1fr)!important}@media(max-width:600px){.as{grid-template-columns:1fr!important}}
+
+.og{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px;align-items:stretch}.og>b{display:grid;place-items:center;min-width:1.25em;font-size:calc(var(--fs)*.55);color:var(--sub);background:var(--soft);border-radius:8px}
+.old #board .two{gap:7px!important}.old #board .card .o i,.old.calm #board .card.dup .o i{display:none!important}.old #board .card .o:not(:has(u)){display:none!important}
+@media screen{.old.calm .grp.og{background:none!important;padding:0!important;gap:3px}.old.calm .og>b{background:none;min-width:1em}.old.calm #board .cards{gap:2px!important}.old.calm #board .card.M{background:var(--m)!important}.old.calm #board .card.F{background:var(--f)!important}.old.calm #board .card.out{background:none!important}.old.calm #board .card.pal{background:light-dark(#b9cad6,#4a5c68)!important}.old.calm #board .card.sel{background:light-dark(#fff,#3a3f42)!important}}
 
 #lv{min-width:0;overflow:hidden;text-overflow:ellipsis;margin-left:14px;color:#2f7d4f;font-weight:700}.off #lv{color:var(--red)}.off #board,.off #tray{opacity:.55}
 .guest #bAuto,.guest #bHwp,.guest #m1,.guest #m3,.guest #m5,.guest #m9,.guest #se,.guest #first{display:none!important}
@@ -2729,7 +2734,10 @@ addEventListener('pointerdown',e=>{if(B.classList.contains('open')&&!H.contains(
 // 같은 묶음 학생을 살짝 표시
 $('#board').addEventListener('pointerover',e=>{if(e.pointerType!=='mouse'||D||sel.size)return;kin(e.target.closest('.card')?.dataset.id)});
 $('#board').addEventListener('pointerleave',()=>{if(!sel.size)kin()})}
-let CALM=null,VW=[];
+let CALM=null,VW=[],VO='sex';const gst=()=>typeof G!=='undefined'&&G;try{if(!gst()&&localStorage.getItem('class-board-view')==='old')VO='old'}catch{}
+const setVO=v=>{VO=v;try{if(!gst())localStorage.setItem('class-board-view',v)}catch{}render()};
+const byOld=(l,C)=>[...olds(),...(l.some(s=>!s.from)?['']:[])].map(f=>{const g=l.filter(s=>(s.from||'')===f).sort((a,b)=>isOut(a)-isOut(b)||(b.g==='M')-(a.g==='M')||cmp(a,b));return g.length?`<div class="grp og"><b title="${esc(f?`기존 ${f}반 ${g.length}명`:'기존 반 없음')}">${esc(f?f.slice(-2):'–')}</b><div class="cards">${C(g)}</div></div>`:''}).join('');
+
 const calm=()=>CALM??((typeof G!=='undefined'&&G)||(matchMedia('(pointer:coarse)').matches&&innerWidth<1500));
 function view(){
   VW=VW.filter(c=>c<S.n);const on=calm()&&S.students.length>0,B=document.body;B.classList.toggle('calm',on);if(!on)VW=[];B.classList.toggle('zoom',VW.length>0);B.classList.toggle('z1',VW.length===1);B.classList.toggle('p1',on&&!VW.length&&innerWidth<innerHeight*.9);
@@ -2812,8 +2820,8 @@ function render(){
     return `<section class="col zone" data-c="${c}"><div class="top" title="${esc('이전 반 '+froms.map(f=>f+'반 '+l.filter(s=>s.from===f).length).join(', '))}"><strong>${cname(c)}${l.some(isOut)?`<small>전출 ${l.filter(isOut).length}</small>`:''}</strong><span class="q m"><i>남</i>${M.filter(s=>!isOut(s)).length}</span><span class="q f"><i>여</i>${F.filter(s=>!isOut(s)).length}</span><span class="q t"><i>총</i>${l.filter(s=>!isOut(s)).length}</span></div>
     ${info2?`<div class="cnt" style="--n:${(info2.match(/<div/g)||[]).length};--l:${Math.max(2,...tc.filter(([t,n])=>n.some(Boolean)).map(([t])=>sh(t).length))+.25}">${info2}</div>`:""}
     ${warn}${b.length?`<div class="bad">${b.map(p=>(p.type==='sep'?'분리 위반: ':'같은 반 아님: ')+esc(whyTxt(p))).join('<br>')}</div>`:''}
-    <div class="two"><div class="grp"><div class="cards">${C(M)}</div></div><div class="grp"><div class="cards">${C(F)}</div></div></div></section>`}).join('');
-  view();
+    <div class="two">${VO==='old'?byOld(l,C):`<div class="grp"><div class="cards">${C(M)}</div></div><div class="grp"><div class="cards">${C(F)}</div></div>`}</div></section>`}).join('');
+  document.body.classList.toggle('old',VO==='old');view();
   document.body.classList.toggle('pick',!!sel.size);if(sel.size)mark([...sel]);if(sel.size===1)kin([...sel][0]);fresh.clear();
   fit();selbar();
   if(foc)[...document.querySelectorAll('.card')].find(e=>e.dataset.id===foc)?.focus({preventScroll:true});
@@ -3381,11 +3389,13 @@ function rulesDlg(keep='',err=''){
 
 function setDlg(){
   show(`<h2>설정</h2><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))"><label>새 학년<select id="gr">${Object.keys(PLAN).map(k=>`<option value="${k}"${+k===S.grade?' selected':''}>${k}학년</option>`).join('')}</select></label><label>새 학급 수<select id="ncls">${Array.from({length:11},(_,i)=>`<option${i+2===S.n?' selected':''}>${i+2}</option>`).join('')}</select></label><label>반 이름<select id="lab"><option value="num">1반, 2반, 3반</option><option value="kor"${S.label==='kor'?' selected':''}>가반, 나반, 다반</option></select></label><label>출석번호<select id="od"><option value="mix">남녀 섞어 가나다순</option><option value="sex"${S.order==='sex'?' selected':''}>남학생 먼저 가나다순</option></select></label></div>
+  <h3>화면 나열</h3><div class="tp in" id="vo" style="--c:var(--deep)"><button data-o="sex" aria-pressed="${VO!=='old'}">남학생 · 여학생</button><button data-o="old" aria-pressed="${VO==='old'}">기존 1반 · 2반 · 3반 순서</button></div><p>화면에 보이는 순서만 바뀌고, 출석번호와 제출 서식은 그대로입니다.</p>
   <h3>특이사항 종류</h3><p>오른쪽 칸이 카드에 표시되는 짧은 이름입니다.</p>
   ${S.tags.map(t=>`<div class="li" data-g="${esc(t.id)}"><input data-k="name" value="${esc(t.name)}" aria-label="이름"><input data-k="short" maxlength="4" style="width:84px;flex:none;font-weight:700" value="${esc(t.short)}" aria-label="짧은 표시"><button class="x" data-c aria-label="색 바꾸기" title="색 바꾸기"><i style="display:block;margin:auto;width:20px;height:20px;border-radius:50%;background:${PAL[t.color]}"></i></button><button class="x" data-d aria-label="삭제">✕</button></div>`).join('')}
   <div class="act"><button class="txt" id="tA">종류 추가</button></div>`);
   const setN=n=>{S.n=n;S.students.forEach(s=>{if(s.cls>=n){s.cls=-1;s.lock=false}if(s.plan>=n)s.plan=-1})};
   $('#gr').onchange=e=>{const g=+e.target.value;act(()=>{S.grade=g;setN(PLAN[g][3]);S.title=S.title.replace(/\d학년(?!도)/,g+'학년')},`계획안에 맞춰 ${PLAN[g][3]}학급으로 바꿨습니다.`);setDlg()};
+  $('#vo').onclick=e=>{const o=e.target.closest('button')?.dataset.o;if(o){setVO(o);setDlg()}};
   $('#od').onchange=e=>act(()=>S.order=e.target.value);
   $('#ncls').onchange=e=>{const n=+e.target.value,k=S.students.filter(s=>s.cls>=n).length;act(()=>{S.n=n;S.students.forEach(s=>{if(s.cls>=n){s.cls=-1;s.lock=false}})},k?`없어진 반의 ${k}명은 미배정으로 옮겼습니다.`:'')};
   $('#lab').onchange=e=>act(()=>S.label=e.target.value);
@@ -3475,10 +3485,11 @@ function tuneDlg(){
 function autoDlg(){
   const st=S.students,pl=st.filter(s=>s.plan>=0).length,rest=st.length-pl,nr=olds().filter(f=>ranked(f).length<mates(f).length*.8),lk=st.filter(s=>s.lock).length,sp=st.filter(isSp).length,hand=s=>s.hand&&!s.lock&&s.cls>=0,hd=st.filter(hand).length;
   if(!st.length)return importDlg();
-  show(`<h2>배정</h2><div class="as"><button id="aP"><b>배치 배정</b><span>${pl?`선생님들이 묶어 둔 ${bundles().n}묶음을 그대로 두고, 묶음끼리만 규칙에 맞게 새 반으로 섞습니다${rest?`. 묶이지 않은 ${rest}명은 고르게 채웁니다`:''}`:'선생님들이 나눠 놓은 배치표 파일을 먼저 넣어 주세요'}</span></button><button id="aT"${st.some(s=>s.cls>=0)?'':' disabled'}><b>다듬기</b><span>지금 배치를 그대로 두고, 한두 명씩 옮기면 나아지는 곳을 제안합니다</span></button><button id="aA"><b>자동 배정</b><span>묶음과 상관없이, 순위와 특이사항이 고르게 규칙에 맞춰 ${st.length}명을 새로 나눕니다</span></button></div>
+  show(`<h2>배정</h2><div class="as"><button id="aP"><b>배치 배정</b><span>${pl?`선생님들이 묶어 둔 ${bundles().n}묶음을 그대로 두고, 묶음끼리만 규칙에 맞게 새 반으로 섞습니다${rest?`. 묶이지 않은 ${rest}명은 고르게 채웁니다`:''}`:'선생님들이 나눠 놓은 배치표 파일을 먼저 넣어 주세요'}</span></button><button id="aS"><b>배치표 그대로</b><span>${pl?`선생님들이 적은 가·나·다·라·마를 새 반으로 그대로 씁니다. 섞거나 바꾸지 않습니다${rest?`. 배치표에 없는 ${rest}명은 미배정으로 둡니다`:''}`:'선생님들이 나눠 놓은 배치표 파일을 먼저 넣어 주세요'}</span></button><button id="aT"${st.some(s=>s.cls>=0)?'':' disabled'}><b>다듬기</b><span>지금 배치를 그대로 두고, 한두 명씩 옮기면 나아지는 곳을 제안합니다</span></button><button id="aA"><b>자동 배정</b><span>묶음과 상관없이, 순위와 특이사항이 고르게 규칙에 맞춰 ${st.length}명을 새로 나눕니다</span></button></div>
   <p>${[sp?`특수교육대상자 ${sp}명: 있는 반은 다른 반보다 적게 맞춥니다.`:'특수교육대상자가 표시된 학생이 없습니다.',nr.length?`순위가 없는 반: ${nr.map(f=>esc(oname(f))).join(', ')}`:'',lk?`고정한 ${lk}명은 옮기지 않습니다.`:'',hd?`<b class="del">직접 옮긴 ${hd}명도 다시 배정됩니다.</b> 지키려면 먼저 고정하세요. <button class="txt" id="hl">${hd}명 모두 고정</button>`:''].filter(Boolean).join('<br>')}</p>`);
   if($('#hl'))$('#hl').onclick=()=>{act(()=>S.students.forEach(s=>{if(hand(s))s.lock=true}));autoDlg()};
   const done=m=>{dlg.close();const b=broken().length;toast(m+(b?` 규칙 ${b}건은 지키지 못했습니다. 붉은 테두리를 확인해 주세요.`:' 규칙을 모두 지켰습니다.')+careTxt()+rankTxt())};
+  $('#aS').onclick=()=>{if(!pl)return importDlg();act(()=>S.students.forEach(s=>{if(!s.lock){s.cls=s.plan>=0&&s.plan<S.n?s.plan:-1;s.hand=false}}));skipT.clear();dlg.close();const v=broken().length,u=S.students.filter(s=>s.cls<0).length;toast(`배치표 그대로 넣었습니다.${v?` 규칙 위반 ${v}건이 있습니다.`:''}${u?` 배치표에 없는 ${u}명은 미배정입니다.`:''}`,u?'':'한두 명씩 다듬기',tuneDlg)};
   $('#aT').onclick=()=>{skipT.clear();tuneDlg()};
   $('#aA').onclick=()=>{act(()=>auto(true));done(`${st.length}명을 자동으로 배정했습니다.`)};
   $('#aP').onclick=()=>{if(!pl)return importDlg();act(()=>auto(true,Math.random,true));skipT.clear();dlg.close();const b=bundles(),v=broken().length;toast(`${b.n}묶음을 그대로 배치했습니다.${v?` 규칙 위반 ${v}건이 남았습니다.`:' 규칙을 모두 지켰습니다.'}`,'한두 명씩 다듬기',tuneDlg)};
@@ -3521,8 +3532,8 @@ async function makeHwp(){
   dlg.close();
 }
 function menuDlg(){
-  show(`<h2>메뉴</h2><div id="menu"><button id="m1">파일 넣기<small>명렬표, 순위 명단, 배치표</small></button><button id="m2">떼기·붙이기 목록<small>여러 명을 글로 한꺼번에 적을 때</small></button><button id="m7">기존 반 순위 매기기</button><button id="m8">반별 순위 점수와 편차</button><button id="m3">설정<small>학급 수, 반 이름, 특이사항 종류</small></button><button id="m4">특이사항 ${priv?'다시 보이기':'가리기'}</button><button id="m10">${calm()?'자세히 보기':'간단히 보기'}<small>${calm()?'칸과 특이사항을 모두 표시':'이름 위주로 눈이 편하게, 반을 골라 크게'}</small></button><button id="m5">저장·출력</button><button id="m9">함께 조정하기<small>${NET.on?'QR 보기, 끝내기':'태블릿 여러 대로 동시에'}</small></button></div>`);$('#m9').onclick=()=>liveDlg();
-  $('#m1').onclick=importDlg;$('#m2').onclick=()=>rulesDlg();$('#m7').onclick=()=>rankDlg();$('#m8').onclick=balDlg;$('#m3').onclick=setDlg;$('#m4').onclick=()=>{priv=!priv;dlg.close();render()};$('#m10').onclick=()=>{CALM=!calm();VW=[];dlg.close();render()};$('#m5').onclick=fileDlg;
+  show(`<h2>메뉴</h2><div id="menu"><button id="m1">파일 넣기<small>명렬표, 순위 명단, 배치표</small></button><button id="m2">떼기·붙이기 목록<small>여러 명을 글로 한꺼번에 적을 때</small></button><button id="m7">기존 반 순위 매기기</button><button id="m8">반별 순위 점수와 편차</button><button id="m3">설정<small>학급 수, 반 이름, 특이사항 종류</small></button><button id="m4">특이사항 ${priv?'다시 보이기':'가리기'}</button><button id="m11">${VO==='old'?'남학생·여학생으로 나열':'기존 반 순서로 나열'}<small>반 안에서 ${VO==='old'?'남녀로 묶어 보기':'기존 1반, 2반, 3반끼리 모아 보기'}</small></button><button id="m10">${calm()?'자세히 보기':'간단히 보기'}<small>${calm()?'칸과 특이사항을 모두 표시':'이름 위주로 눈이 편하게, 반을 골라 크게'}</small></button><button id="m5">저장·출력</button><button id="m9">함께 조정하기<small>${NET.on?'QR 보기, 끝내기':'태블릿 여러 대로 동시에'}</small></button></div>`);$('#m9').onclick=()=>liveDlg();
+  $('#m1').onclick=importDlg;$('#m2').onclick=()=>rulesDlg();$('#m7').onclick=()=>rankDlg();$('#m8').onclick=balDlg;$('#m3').onclick=setDlg;$('#m4').onclick=()=>{priv=!priv;dlg.close();render()};$('#m11').onclick=()=>{dlg.close();setVO(VO==='old'?'sex':'old')};$('#m10').onclick=()=>{CALM=!calm();VW=[];dlg.close();render()};$('#m5').onclick=fileDlg;
 }
 /* ---- 한글 파일 만들기: 학교 계획안의 서식 1~4를 틀로 써서 채웁니다 ---- */
 const HT={};
