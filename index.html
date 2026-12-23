@@ -2735,7 +2735,7 @@ addEventListener('pointerdown',e=>{if(B.classList.contains('open')&&!H.contains(
 $('#board').addEventListener('pointerover',e=>{if(e.pointerType!=='mouse'||D||sel.size)return;kin(e.target.closest('.card')?.dataset.id)});
 $('#board').addEventListener('pointerleave',()=>{if(!sel.size)kin()})}
 let CALM=null,VW=[],VO='sex';const gst=()=>typeof G!=='undefined'&&G;try{if(!gst()&&localStorage.getItem('class-board-view')==='old')VO='old'}catch{}
-const setVO=v=>{VO=v;try{if(!gst())localStorage.setItem('class-board-view',v)}catch{}render()};
+let VOM=false;const setVO=v=>{VO=v;VOM=true;if(NET.on&&!G)NET.pulse();try{if(!gst())localStorage.setItem('class-board-view',v)}catch{}render()};
 const byOld=(l,C)=>[...olds(),...(l.some(s=>!s.from)?['']:[])].map(f=>{const g=l.filter(s=>(s.from||'')===f).sort((a,b)=>isOut(a)-isOut(b)||(b.g==='M')-(a.g==='M')||cmp(a,b));return g.length?`<div class="grp og"><b title="${esc(f?`기존 ${f}반 ${g.length}명`:'기존 반 없음')}">${esc(f?f.slice(-2):'–')}</b><div class="cards">${C(g)}</div></div>`:''}).join('');
 
 const calm=()=>CALM??((typeof G!=='undefined'&&G)||(matchMedia('(pointer:coarse)').matches&&innerWidth<1500));
@@ -3697,9 +3697,9 @@ const NET={
       const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},this.k,u)),z=new Uint8Array(12+c.length);z.set(iv);z.set(c,12);let b='';for(let i=0;i<z.length;i+=8192)b+=String.fromCharCode(...z.subarray(i,i+8192));
       this.raw({topic:this.T,event:'broadcast',payload:{type:'broadcast',event:'m',payload:{d:btoa(b)}},ref:'2',join_ref:'1'})}).catch(()=>{});
   },
-  full(){const s=copy(S);s.students.forEach(x=>{x.birth='';x.phone=''});s.pend=[];s.sample=false;this.send({t:'s',q:this.seq,ep:this.ep,st:s,cb:CH})},
+  full(){const s=copy(S);s.students.forEach(x=>{x.birth='';x.phone=''});s.pend=[];s.sample=false;this.send({t:'s',vo:VO,q:this.seq,ep:this.ep,st:s,cb:CH})},
   hello(){const t=Date.now();if(t-(this.ht||0)<900)return;this.ht=t;this.send({t:'h',n:this.name})},
-  pulse(){this.bt=Date.now();this.send(G?{t:'g',n:this.name}:{t:'b',n:this.name,q:this.seq,ep:this.ep,ids:[...this.peers.keys()].length})},
+  pulse(){this.bt=Date.now();this.send(G?{t:'g',n:this.name}:{t:'b',vo:VO,n:this.name,q:this.seq,ep:this.ep,ids:[...this.peers.keys()].length})},
   sync(){ // 내 변경을 보냄
     if(!this.on||this.busy)return;const p=delta(this.shadow,S,G?FGST:FALL);if(p?.none)return;this.shadow=copy(S);
     if(G){if(!p)return;const id=rnd(6);this.pend.push({id,p,at:Date.now()});this.send({t:'o',id,p})}
@@ -3722,6 +3722,8 @@ const NET={
     }
     if(m.t==='bye')return this.over('선생님 컴퓨터에서 함께 조정하기를 끝냈습니다. 이 화면을 닫으셔도 됩니다.');
     if(['s','p','b'].includes(m.t))this.hostAt=now;
+    // 나열은 컴퓨터를 따라가되, 태블릿에서 직접 바꿨으면 그대로 둠
+    if((m.vo==='old'||m.vo==='sex')&&!VOM&&VO!==m.vo&&!D?.on&&!RD?.on){VO=m.vo;if(this.ready)render()}
     if(m.t==='s'){if(this.ready&&this.ep===m.ep&&this.seq===m.q)return;const first=!this.ready;this.take(()=>{this.base=copy(norm(m.st));this.view();return[]});this.seq=m.q;this.ep=m.ep;this.ready=true;if(m.cb?.c?.m&&m.cb.cls)CH=m.cb;balbar();this.badge();if(first&&dlg.open&&dlg.wait)dlg.close();return}
     if(m.t==='p'){const mine=m.id&&this.pend.some(x=>x.id===m.id);if(mine)this.pend=this.pend.filter(x=>x.id!==m.id);
       if(!this.ready||m.ep!==this.ep){if(mine&&this.base)this.take(()=>{this.view();return[]});return this.hello()}if(m.q<=this.seq){if(mine)this.take(()=>{this.view();return[]});return}if(m.q!==this.seq+1){if(mine)this.take(()=>{this.view();return[]});return this.hello()}
@@ -3770,10 +3772,10 @@ const NET={
 };
 addEventListener('pagehide',()=>{if(NET.on&&G)NET.send({t:'x'})});
 /* 시작 창 */
-const LV='class-board-live';
+const LV='class-board-live',BUILD='12231440';
 function liveDlg(err=''){
   if(NET.on){
-    const c=NET.cfg,url=c.page+'#j='+[c.ref,c.room,c.k,c.key].join('~'),q=qrcode(0,'L');q.addData(url);q.make();
+    const c=NET.cfg,url=c.page+'?v='+BUILD+'#j='+[c.ref,c.room,c.k,c.key].join('~'),q=qrcode(0,'L');q.addData(url);q.make();
     show(`<h2>함께 조정하기</h2><div class="lvq"><div class="qr">${q.createSvgTag({cellSize:4,margin:12,scalable:true})}</div><div><p class="big">태블릿 카메라로 찍으세요</p><p id="lvp"></p><p>이 QR을 찍은 사람은 학생 이름과 특이사항을 볼 수 있습니다. 사진으로 찍거나 단체방에 올리지 마세요.</p><p>이 컴퓨터의 창을 닫으면 모두 멈춥니다.</p><div class="act"><button class="txt" id="lc">주소 복사</button><button id="le">끝내기</button><button class="pri" data-x>닫기</button></div></div></div>`);
     dlg.live=true;NET.badge();$('#le').onclick=()=>{NET.stop();dlg.close();toast('함께 조정하기를 끝냈습니다. 결과는 이 컴퓨터에 남아 있습니다.')};
     $('#lc').onclick=async()=>{try{await navigator.clipboard.writeText(url);$('#lc').textContent='복사했습니다'}catch{$('#lc').textContent='복사할 수 없습니다'}};return;
