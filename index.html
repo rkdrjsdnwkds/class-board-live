@@ -254,6 +254,10 @@ body:has(#bal:not([hidden])) #toast{bottom:84px}
 @media(max-width:800px){#bal{flex-wrap:wrap}}@media print{#bal,.gap{display:none!important}}
 .top .q.t .gap{color:#fff!important;font-size:15px!important;letter-spacing:0;font-family:inherit}
 
+#selbar small{display:block;font-size:15px!important;opacity:.8}#selbar .cb{display:flex;gap:5px}#selbar .cb button{min-width:50px;padding:0;font-weight:800;font-size:20px}#selbar .cb button:disabled{opacity:.35}#selbar .cb .cf{box-shadow:inset 0 0 0 2px #e98080}
+#selbar button{padding:0 16px;min-height:50px!important}#selbar .go{background:#e0a53a!important;color:#2a1c00!important;font-weight:800}
+.card.sel{outline:4px solid #e0a53a!important;outline-offset:-1px;z-index:3}body:has(#selbar:not([hidden])) #toast{bottom:96px}
+
 #lv{margin-left:14px;color:#2f7d4f;font-weight:700}.off #lv{color:var(--red)}.off #board,.off #tray{opacity:.55}
 .guest #bAuto,.guest #bHwp,.guest #m1,.guest #m3,.guest #m5,.guest #m9,.guest #se,.guest #first{display:none!important}
 #bye{position:fixed;inset:0;z-index:50;background:var(--pan,#efeee9);display:grid;place-items:center;padding:30px;font-size:26px;font-weight:700;text-align:center}#bye[hidden]{display:none}
@@ -2662,6 +2666,7 @@ function move(ids,c,force){
   if(x.length&&!force){toast(`${cname(c)}에 함께 둘 수 없습니다: ${x.slice(0,3).map(whyTxt).join(', ')}`,'그래도 배정',()=>move(ids,c,true));return}
   sel.clear();mv.forEach(i=>fresh.add(i));
   act(()=>mv.forEach(i=>{const s=by(i);s.cls=c;s.hand=c>=0}),lk.length?`고정된 ${lk.length}명은 옮기지 않았습니다.`:'');
+  if(!lk.length)undoBtn(mv.length===1?`${by(mv[0]).name} → ${cname(c)}`:`${mv.length}명 → ${cname(c)}`);
 }
 
 /* 동아리(○○부)는 흐리게 */
@@ -2690,12 +2695,14 @@ addEventListener('resize',fit);
 P.onpointerenter=e=>{if(e.pointerType==='mouse')op()};P.onclick=()=>B.classList.toggle('open',true);P.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')op()};H.onpointerenter=()=>clearTimeout(t);H.onpointerleave=e=>{if(e.pointerType==='mouse')cl()};H.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible')&&!$('#dlg').open&&B.classList.contains('kb'))op()});addEventListener('keydown',e=>B.classList.toggle('kb',e.key==='Tab'),true);$('#dlg').addEventListener('close',()=>B.classList.remove('open'));
 addEventListener('pointerdown',e=>{if(B.classList.contains('open')&&!H.contains(e.target)&&!P.contains(e.target))B.classList.remove('open');if(!e.target.closest?.('.top,.cnt'))document.querySelectorAll('.col.sh').forEach(c=>c.classList.remove('sh'))},true);
 // 같은 묶음 학생을 살짝 표시
-$('#board').addEventListener('pointerover',e=>{if(e.pointerType!=='mouse'||D)return;const c=e.target.closest('.card'),s=c&&by(c.dataset.id),I=new Set(s?pals(s).map(x=>x.id):[]);const R={sep:new Set(),tog:new Set()};if(s&&!priv)pairs.forEach(p=>{if(!p.sp&&(p.a===s.id||p.b===s.id))R[p.type].add(p.a===s.id?p.b:p.a)});document.querySelectorAll('#board .card').forEach(x=>{const i=x.dataset.id;x.classList.toggle('pal',I.has(i));x.classList.toggle('rs',R.sep.has(i));x.classList.toggle('rt',R.tog.has(i))})});
-$('#board').addEventListener('pointerleave',()=>document.querySelectorAll('.pal,.rs,.rt').forEach(x=>x.classList.remove('pal','rs','rt')))}
+$('#board').addEventListener('pointerover',e=>{if(e.pointerType!=='mouse'||D||sel.size)return;kin(e.target.closest('.card')?.dataset.id)});
+$('#board').addEventListener('pointerleave',()=>{if(!sel.size)kin()})}
+function kin(id){const s=id&&by(id),I=new Set(s?pals(s).map(x=>x.id):[]),R={sep:new Set(),tog:new Set()};if(s&&!priv)pairs.forEach(p=>{if(!p.sp&&(p.a===s.id||p.b===s.id))R[p.type].add(p.a===s.id?p.b:p.a)});document.querySelectorAll('#board .card').forEach(x=>{const i=x.dataset.id;x.classList.toggle('pal',I.has(i));x.classList.toggle('rs',R.sep.has(i));x.classList.toggle('rt',R.tog.has(i))})}
 const cmp=(a,b)=>a.name.localeCompare(b.name,'ko');
 /* 옮긴 뒤 수가 어긋나면 처음 상태를 기억해 두고, 맞을 때까지 알려 줍니다 */
 let CH=null,PV=null;
 const census=()=>{const m=Array(S.n).fill(0),f=Array(S.n).fill(0);S.students.forEach(s=>{if(s.cls>=0&&!isOut(s))(s.g==='M'?m:f)[s.cls]++});const n=m.map((x,i)=>x+f[i]),q=n.map((_,c)=>S.students.some(s=>s.cls===c&&isSp(s))),lo=Math.min(...n.filter((_,c)=>!q[c]));return{m,f,w:n.filter((x,c)=>q[c]&&x>=lo).length}},rough=c=>c.m.reduce((a,x,i)=>a+x*x+c.f[i]*c.f[i]+(x+c.f[i])**2,(c.w||0)*20);
+const undoBtn=m=>{if(!CH)toast(m,'되돌리기',()=>step(undo,redo))};
 function chain(){
   const c=census(),cls=Object.fromEntries(S.students.map(s=>[s.id,s.cls])),ids=Object.keys(cls),p=PV;PV={c,cls};
   if(!p||p.c.m.length!==S.n||Object.keys(p.cls).length!==ids.length||ids.some(i=>!(i in p.cls))||ids.filter(i=>cls[i]!==p.cls[i]).length>8||S.students.some(s=>s.cls<0))CH=null;
@@ -2766,7 +2773,7 @@ function render(){
     ${info2?`<div class="cnt" style="--n:${(info2.match(/<div/g)||[]).length};--l:${Math.max(2,...tc.filter(([t,n])=>n.some(Boolean)).map(([t])=>sh(t).length))+.25}">${info2}</div>`:""}
     ${warn}${b.length?`<div class="bad">${b.map(p=>(p.type==='sep'?'분리 위반: ':'같은 반 아님: ')+esc(whyTxt(p))).join('<br>')}</div>`:''}
     <div class="two"><div class="grp"><div class="cards">${C(M)}</div></div><div class="grp"><div class="cards">${C(F)}</div></div></div></section>`}).join('');
-  document.body.classList.toggle('pick',!!sel.size);if(sel.size)mark([...sel]);fresh.clear();
+  document.body.classList.toggle('pick',!!sel.size);if(sel.size)mark([...sel]);if(sel.size===1)kin([...sel][0]);fresh.clear();
   fit();selbar();
   if(foc)[...document.querySelectorAll('.card')].find(e=>e.dataset.id===foc)?.focus({preventScroll:true});
   chain();
@@ -2776,13 +2783,17 @@ function render(){
 function selbar(){
   const b=$('#selbar'),L=[...sel].map(by);b.hidden=!L.length;if(L.length!==1)rel1='';if(!L.length){b.innerHTML='';return}
   if(rel1){b.innerHTML=`<p><b>${esc(full(L[0]))}</b>, ${rel1==='sep'?'떼어 놓을':'같은 반에 둘'} 학생을 누르세요</p><button data-a="clear">취소</button>`;return}
-  const one=L.length===1&&L[0];
-  const rel=one?pairs.filter(p=>!p.sp&&(p.a===one.id||p.b===one.id)).map(p=>{const o=by(p.a===one.id?p.b:p.a);return `${p.type==='sep'?'분리':'같은 반'}: ${full(o)} (${[p.why,'현재 '+cname(o.cls)].filter(Boolean).join(', ')})`}):[];
-  b.innerHTML=`<p><b>${L.length>4?L.length+'명 선택':L.map(s=>esc(full(s))).join(', ')}</b>${one&&!priv?[one.memo,...rel].filter(Boolean).map(x=>'<br>'+esc(x)).join(''):''}<br><small>옮길 반의 빈 곳을 누르세요</small></p>`+(one?'<span class="hint">함께 고를 학생을 누르세요</span>':`<button data-a="sep">떼어 놓기</button><button data-a="tog">같은 반에 두기</button>${L.length===2&&L[0].cls!==L[1].cls?'<button data-a="swap">맞바꾸기</button>':''}`)+'<button data-a="clear" aria-label="선택 해제">✕</button>'+(priv?'':`<div class="tp">${S.tags.map(t=>`<button data-t="${esc(t.id)}" style="--c:${PAL[t.color]}" aria-pressed="${L.every(s=>s.tags.includes(t.id))}">${esc(t.name)}</button>`).join('')}</div>`);
+  const one=L.length===1&&L[0],two=L.length===2,ids=[...sel];
+  const rel=one&&!priv?pairs.filter(p=>!p.sp&&(p.a===one.id||p.b===one.id)).map(p=>{const o=by(p.a===one.id?p.b:p.a);return`${full(o)} ${p.type==='sep'?'떼어 둠':'같은 반'} (${cname(o.cls)})`}):[];
+  const cb=[...Array(S.n).keys()].map(c=>{const x=L.every(s=>s.cls===c)?null:conflicts(ids,c);return`<button data-c="${c}"${x?'':' disabled'} class="${x?.length?'cf':''}">${S.label==='kor'?KOR[c]:c+1}</button>`}).join('');
+  b.innerHTML=`<p><b>${two?L.map(s=>esc(full(s))).join(' · '):one?esc(full(one)):L.length+'명 선택'}</b>${one?`<small>${esc([!priv&&one.memo,...rel].filter(Boolean).join(' · ')||'바꿀 학생을 누르거나 옮길 반을 고르세요')}</small>`:''}</p>
+  ${two?`${L[0].cls!==L[1].cls?'<button data-a="swap" class="go">맞바꾸기</button>':''}<button data-a="sep">떼어 놓기</button><button data-a="tog">같은 반에 두기</button>`:`<span class="cb">${cb}</span>${one?'<button data-a="more">자세히</button>':'<button data-a="sep">서로 떼어 놓기</button>'}`}<button data-a="clear" aria-label="선택 해제">✕</button>`;
 }
 $('#selbar').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;const ids=[...sel],L=ids.map(by),d=b.dataset;
   if(d.t){const on=L.every(s=>s.tags.includes(d.t));act(()=>L.forEach(s=>s.tags=on?s.tags.filter(x=>x!==d.t):[...new Set([...s.tags,d.t])]));return}
+  if(d.c)return move(ids,+d.c);
+  if(d.a==='more'){sel.clear();render();return stuDlg(ids[0])}
   if(d.a==='clear'){sel.clear();render()}
   if(d.a==='sep'||d.a==='tog')relate(ids,d.a);
   if(d.a==='swap')swap(ids[0],ids[1]);
@@ -2793,7 +2804,7 @@ function swap(a,b,force){
   const key=p=>p.a+p.b+p.type,old=new Set(n0.map(key)),nw=broken().filter(p=>p.type==='sep'&&(!old.has(key(p))||[p.a,p.b].some(i=>i===a||i===b)));
   [x.cls,y.cls]=was;
   if(nw.length&&!force)return toast(`바꾸면 분리 규칙에 걸립니다: ${nw.slice(0,3).map(whyTxt).join(', ')}`,'그래도 바꾸기',()=>swap(a,b,true));
-  act(()=>{x.cls=was[1];y.cls=was[0];x.hand=y.hand=true},`${x.name}, ${y.name} 학생을 맞바꿨습니다.`);sel.clear();render();
+  const nm=`${x.name}, ${y.name} 학생을 맞바꿨습니다.`;act(()=>{x.cls=was[1];y.cls=was[0];x.hand=y.hand=true});sel.clear();render();undoBtn(nm);
 }
 
 function mark(ids){
@@ -2802,7 +2813,7 @@ function mark(ids){
   document.querySelectorAll('.card').forEach(e=>e.classList.toggle('mate',M.has(e.dataset.id)&&!ids.includes(e.dataset.id)));
 }
 /* 끌어 놓기: 마우스는 바로, 터치는 살짝 누르고 있으면 시작 */
-let D=null,skip=false;
+let D=null,skip=false,LC={};
 const zoneAt=(x,y)=>document.elementFromPoint(x,y)?.closest('.zone');
 function begin(){
   document.body.classList.add('drag');document.body.classList.remove('open');D.on=true;D.ids=sel.has(D.id)?[...sel]:[D.id];
@@ -2851,9 +2862,10 @@ addEventListener('click',e=>{
     if(z&&sel.size)move([...sel],+z.dataset.c);else if(f){foc2=foc2===f.dataset.f?'':f.dataset.f;render()}else if(foc2&&!e.target.closest('dialog,button')){foc2='';render()}
     return}
   const i=c.dataset.id;
-  if(!sel.size&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey)return stuDlg(i);
   if(rel1&&sel.size===1&&!sel.has(i))return relate([...sel,i],rel1);
-  sel.has(i)?sel.delete(i):sel.add(i);render();
+  // 빠르게 두 번 누르면 자세히
+  if(e.isTrusted&&LC.i===i&&Date.now()-LC.t<350){LC={};sel.clear();render();return stuDlg(i)}LC=sel.has(i)?{}:{i,t:Date.now()};
+  $('#toast').hidden=true;sel.has(i)?sel.delete(i):sel.add(i);render();
 });
 
 addEventListener('keydown',e=>{
